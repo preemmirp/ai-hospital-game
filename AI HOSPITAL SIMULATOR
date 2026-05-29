@@ -1,0 +1,535 @@
+```html
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>AI Hospital Simulator</title>
+
+<style>
+
+body{
+margin:0;
+font-family:Arial,sans-serif;
+background:linear-gradient(to bottom right,#dff7ff,#ffffff,#dbeafe);
+display:flex;
+justify-content:center;
+align-items:center;
+min-height:100vh;
+padding:20px;
+}
+
+.container{
+background:white;
+width:100%;
+max-width:1000px;
+border-radius:30px;
+padding:30px;
+box-shadow:0 10px 30px rgba(0,0,0,0.15);
+}
+
+h1{
+text-align:center;
+color:#0891b2;
+font-size:42px;
+margin-bottom:10px;
+}
+
+.subtitle{
+text-align:center;
+color:#666;
+margin-bottom:30px;
+}
+
+.scoreboard{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+gap:15px;
+margin-bottom:30px;
+}
+
+.card{
+border-radius:20px;
+padding:20px;
+text-align:center;
+color:white;
+}
+
+.pink{background:#ff6fae;}
+.yellow{background:#ffbf47;}
+.blue{background:#06b6d4;}
+
+.score{
+font-size:42px;
+font-weight:bold;
+margin-top:10px;
+}
+
+.mission{
+background:linear-gradient(to right,#06b6d4,#3b82f6);
+color:white;
+border-radius:25px;
+padding:25px;
+margin-bottom:25px;
+}
+
+button{
+width:100%;
+padding:20px;
+margin-bottom:15px;
+border:none;
+border-radius:20px;
+font-size:18px;
+cursor:pointer;
+background:white;
+border:2px solid #dff7ff;
+transition:0.2s;
+text-align:left;
+}
+
+button:hover{
+background:#ecfeff;
+transform:scale(1.02);
+}
+
+.result{
+margin-top:20px;
+padding:20px;
+border-radius:20px;
+text-align:center;
+font-size:22px;
+display:none;
+animation:pulse 1s infinite;
+}
+
+.good{
+background:#dcfce7;
+color:#15803d;
+}
+
+.bad{
+background:#fee2e2;
+color:#b91c1c;
+}
+
+@keyframes pulse{
+0%{transform:scale(1);}
+50%{transform:scale(1.02);}
+100%{transform:scale(1);}
+}
+
+.final{
+display:none;
+text-align:center;
+}
+
+.final h2{
+font-size:42px;
+color:#0891b2;
+}
+
+.badge{
+display:inline-block;
+padding:20px 30px;
+border-radius:20px;
+margin-top:20px;
+font-size:28px;
+font-weight:bold;
+}
+
+.restart{
+margin-top:30px;
+background:#06b6d4;
+color:white;
+text-align:center;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>AI HOSPITAL SIMULATOR</h1>
+
+<div class="subtitle">
+The Future of Hospital Service
+</div>
+
+<div class="scoreboard">
+
+<div class="card pink">
+❤️ Patient Satisfaction
+<div class="score" id="patientScore">50</div>
+</div>
+
+<div class="card yellow">
+⏰ Waiting Time
+<div class="score" id="waitingScore">50</div>
+</div>
+
+<div class="card blue">
+⭐ Hospital Reputation
+<div class="score" id="reputationScore">50</div>
+</div>
+
+</div>
+
+<div id="gameArea">
+
+<div class="mission">
+<h2 id="missionTitle"></h2>
+<p id="missionSituation"></p>
+</div>
+
+<div id="choices"></div>
+
+<div class="result" id="resultBox"></div>
+
+</div>
+
+<div class="final" id="finalScreen">
+
+<div style="font-size:90px;">🏥</div>
+
+<h2 id="finalTitle"></h2>
+
+<p id="finalDescription"></p>
+
+<div class="badge" id="finalBadge"></div>
+
+<button class="restart" onclick="location.reload()">
+Play Again
+</button>
+
+</div>
+
+</div>
+
+<script>
+
+const missions = [
+
+{
+title:'🚨 Queue Crisis',
+situation:'คนไข้รอคิวนานกว่า 3 ชั่วโมง',
+choices:[
+{text:'ใช้ AI Queue System',correct:true,patient:20,waiting:-20,reputation:15,result:'ระบบ AI ช่วยลดเวลารอได้สำเร็จ ❤️'},
+{text:'เพิ่มเก้าอี้ในห้องรอ',correct:false,patient:5,waiting:0,reputation:0,result:'คนไข้นั่งสบายขึ้น แต่ยังรอนานอยู่'},
+{text:'ปล่อยไว้ก่อน',correct:false,patient:-15,waiting:10,reputation:-20,result:'เกิดรีวิวเชิงลบจำนวนมาก ❌'}
+]
+},
+
+{
+title:'🚑 Emergency Overload',
+situation:'ห้องฉุกเฉินมีผู้ป่วยเข้าพร้อมกันจำนวนมาก',
+choices:[
+{text:'ใช้ AI คัดกรองผู้ป่วย',correct:true,patient:20,waiting:-15,reputation:15,result:'ช่วยผู้ป่วยฉุกเฉินได้ทันเวลา 🚑'},
+{text:'ให้ทุกคนรอตามคิว',correct:false,patient:-10,waiting:15,reputation:-10,result:'เกิดความโกลาหลใน ER'},
+{text:'ปิดรับผู้ป่วย',correct:false,patient:-20,waiting:10,reputation:-20,result:'โรงพยาบาลถูกวิจารณ์หนัก'}
+]
+},
+
+{
+title:'⭐ Bad Review Attack',
+situation:'โรงพยาบาลโดนรีวิว 1 ดาวจำนวนมาก',
+choices:[
+{text:'อบรม Service Mind',correct:true,patient:20,waiting:0,reputation:20,result:'คะแนนรีวิวดีขึ้น ✨'},
+{text:'ลบรีวิว',correct:false,patient:-20,waiting:0,reputation:-25,result:'ภาพลักษณ์ยิ่งแย่ลง'},
+{text:'ไม่ตอบสนอง',correct:false,patient:-10,waiting:0,reputation:-15,result:'คนไข้เริ่มแชร์ต่อในโซเชียล'}
+]
+},
+
+{
+title:'👵 Lost Elderly Patient',
+situation:'ผู้สูงอายุหาแผนกไม่เจอ',
+choices:[
+{text:'Smart Navigation App',correct:true,patient:15,waiting:-5,reputation:15,result:'ผู้ป่วยเดินทางง่ายขึ้น'},
+{text:'เพิ่มป้าย',correct:false,patient:5,waiting:0,reputation:5,result:'ช่วยได้บางส่วน'},
+{text:'ให้เดินหาเอง',correct:false,patient:-20,waiting:10,reputation:-20,result:'ผู้ป่วยสับสนหนัก'}
+]
+},
+
+{
+title:'👶 Child Crying Zone',
+situation:'เด็กร้องไห้ระหว่างรอตรวจ',
+choices:[
+{text:'สร้าง Kids Relax Zone',correct:true,patient:20,waiting:0,reputation:15,result:'เด็กผ่อนคลายขึ้น ❤️'},
+{text:'เปิดทีวีเสียงดัง',correct:false,patient:-5,waiting:0,reputation:-5,result:'บรรยากาศวุ่นวายกว่าเดิม'},
+{text:'ให้ผู้ปกครองจัดการเอง',correct:false,patient:-10,waiting:0,reputation:-10,result:'ผู้ปกครองเริ่มไม่พอใจ'}
+]
+},
+
+{
+title:'💻 Website Crash',
+situation:'เว็บไซต์จองคิวล่ม',
+choices:[
+{text:'เปิด Backup Server',correct:true,patient:15,waiting:-10,reputation:15,result:'ระบบกลับมาใช้งานได้เร็ว'},
+{text:'ปิดเว็บทั้งวัน',correct:false,patient:-10,waiting:15,reputation:-15,result:'ผู้ป่วยจองคิวไม่ได้'},
+{text:'ให้โทรอย่างเดียว',correct:false,patient:-5,waiting:10,reputation:-5,result:'สายโทรศัพท์ล้นระบบ'}
+]
+},
+
+{
+title:'😡 Angry Relative',
+situation:'ญาติโวยเรื่องรอนาน',
+choices:[
+{text:'อธิบายอย่างสุภาพ',correct:true,patient:15,waiting:0,reputation:15,result:'สถานการณ์สงบลง'},
+{text:'เถียงกลับ',correct:false,patient:-20,waiting:0,reputation:-20,result:'เกิดดราม่าในโรงพยาบาล'},
+{text:'ไม่สนใจ',correct:false,patient:-15,waiting:0,reputation:-15,result:'มีคนถ่ายคลิปลงโซเชียล'}
+]
+},
+
+{
+title:'💊 Medicine Delay',
+situation:'การส่งยาล่าช้า',
+choices:[
+{text:'ใช้ Robot Delivery',correct:true,patient:20,waiting:-10,reputation:20,result:'ระบบส่งยารวดเร็วขึ้น 🤖'},
+{text:'ให้พนักงานเดินส่ง',correct:false,patient:5,waiting:5,reputation:0,result:'ยังล่าช้าอยู่'},
+{text:'ลดจำนวนยา',correct:false,patient:-20,waiting:0,reputation:-20,result:'ผู้ป่วยร้องเรียนหนัก'}
+]
+},
+
+{
+title:'🌟 VIP Patient',
+situation:'มีผู้ป่วย VIP เข้ามาโดยไม่จองคิว',
+choices:[
+{text:'จัด Priority อย่างเหมาะสม',correct:true,patient:15,waiting:0,reputation:15,result:'ทุกฝ่ายได้รับความยุติธรรม'},
+{text:'แซงทุกคิว',correct:false,patient:-20,waiting:15,reputation:-20,result:'ผู้ป่วยคนอื่นไม่พอใจ'},
+{text:'ปฏิเสธทันที',correct:false,patient:-5,waiting:0,reputation:-5,result:'เกิดข้อร้องเรียนเพิ่ม'}
+]
+},
+
+{
+title:'⚡ Power Outage',
+situation:'ไฟฟ้าในโรงพยาบาลดับ',
+choices:[
+{text:'เปิดไฟสำรอง',correct:true,patient:20,waiting:-5,reputation:20,result:'ระบบกลับมาทำงานได้ทันที'},
+{text:'รอช่าง',correct:false,patient:-10,waiting:15,reputation:-10,result:'เกิดความวุ่นวาย'},
+{text:'ปิดบริการทั้งหมด',correct:false,patient:-20,waiting:20,reputation:-20,result:'ผู้ป่วยแตกตื่น 🚨'}
+]
+},
+
+{
+title:'🦠 Infection Control',
+situation:'เกิดข่าวติดเชื้อในโรงพยาบาล',
+choices:[
+{text:'เพิ่มจุดฆ่าเชื้ออัตโนมัติ',correct:true,patient:20,reputation:20,waiting:0,result:'ความเชื่อมั่นเพิ่มขึ้น'},
+{text:'ปิดข่าว',correct:false,patient:-15,reputation:-20,waiting:0,result:'โดนโจมตีในโซเชียล'},
+{text:'ไม่เปลี่ยนอะไร',correct:false,patient:-20,reputation:-15,waiting:5,result:'ผู้ป่วยเริ่มกังวล'}
+]
+},
+
+{
+title:'📱 Elderly Technology',
+situation:'ผู้สูงอายุใช้ระบบออนไลน์ไม่เป็น',
+choices:[
+{text:'จัดเจ้าหน้าที่ช่วยเหลือ',correct:true,patient:20,reputation:15,waiting:-5,result:'ผู้สูงอายุเข้าถึงบริการง่ายขึ้น'},
+{text:'ให้ลองเอง',correct:false,patient:-15,reputation:-10,waiting:10,result:'ผู้ป่วยสับสน'},
+{text:'ยกเลิกระบบออนไลน์',correct:false,patient:-5,reputation:-5,waiting:15,result:'ระบบกลับมาล่าช้า'}
+]
+},
+
+{
+title:'🔒 Data Leak',
+situation:'ข้อมูลคนไข้หลุดจากระบบ',
+choices:[
+{text:'เพิ่ม Cybersecurity',correct:true,patient:15,reputation:20,waiting:0,result:'ระบบปลอดภัยขึ้น 🔐'},
+{text:'ลบข้อมูล',correct:false,patient:-20,reputation:-20,waiting:0,result:'เกิดข้อร้องเรียนหนัก'},
+{text:'ปิดเงียบ',correct:false,patient:-15,reputation:-25,waiting:0,result:'ข่าวรั่วไหลหนักกว่าเดิม'}
+]
+},
+
+{
+title:'♿ Wheelchair Shortage',
+situation:'รถเข็นผู้ป่วยไม่เพียงพอ',
+choices:[
+{text:'ใช้ Smart Tracking',correct:true,patient:20,reputation:15,waiting:-10,result:'จัดการรถเข็นได้ดีขึ้น'},
+{text:'ให้รอ',correct:false,patient:-15,reputation:-10,waiting:15,result:'ผู้ป่วยเริ่มไม่พอใจ'},
+{text:'จำกัดการใช้',correct:false,patient:-20,reputation:-20,waiting:10,result:'เกิดดราม่าในโรงพยาบาล'}
+]
+},
+
+{
+title:'💊 Pharmacy Queue',
+situation:'คิวรับยายาวมาก',
+choices:[
+{text:'ใช้ระบบรับยาอัตโนมัติ',correct:true,patient:20,reputation:15,waiting:-20,result:'คิวรับยาลดลงมาก'},
+{text:'เพิ่มเก้าอี้',correct:false,patient:5,reputation:0,waiting:0,result:'ผู้ป่วยนั่งสบายขึ้น'},
+{text:'ต่อคิวแบบเดิม',correct:false,patient:-15,reputation:-10,waiting:15,result:'เกิดความแออัดหนัก'}
+]
+},
+
+{
+title:'🏥 Child Fear',
+situation:'เด็กกลัวโรงพยาบาล',
+choices:[
+{text:'ตกแต่งธีมการ์ตูน',correct:true,patient:20,reputation:15,waiting:0,result:'เด็กยิ้มมากขึ้น ❤️'},
+{text:'สีขาวล้วน',correct:false,patient:-5,reputation:-5,waiting:0,result:'ยังดูน่ากลัว'},
+{text:'รีบตรวจให้เสร็จ',correct:false,patient:-10,reputation:-10,waiting:-5,result:'เด็กยังร้องไห้หนัก'}
+]
+},
+
+{
+title:'📢 Communication Error',
+situation:'เจ้าหน้าที่สื่อสารผิดพลาด',
+choices:[
+{text:'ใช้ระบบดิจิทัล',correct:true,patient:15,reputation:15,waiting:-5,result:'ข้อมูลถูกต้องขึ้น'},
+{text:'ดุเจ้าหน้าที่',correct:false,patient:-10,reputation:-10,waiting:0,result:'บรรยากาศแย่ลง'},
+{text:'ไม่แก้ไข',correct:false,patient:-15,reputation:-15,waiting:10,result:'ผู้ป่วยสับสน'}
+]
+},
+
+{
+title:'🚑 Traffic Delay',
+situation:'รถพยาบาลติดการจราจร',
+choices:[
+{text:'ใช้ GPS Smart Route',correct:true,patient:20,reputation:20,waiting:-15,result:'รถถึงที่หมายเร็วขึ้น'},
+{text:'ใช้เส้นทางเดิม',correct:false,patient:-10,reputation:-10,waiting:10,result:'เสียเวลาเดินทาง'},
+{text:'รอถนนโล่ง',correct:false,patient:-20,reputation:-20,waiting:20,result:'เกิดเหตุฉุกเฉินรุนแรง'}
+]
+},
+
+{
+title:'🧠 Mental Health',
+situation:'คนไข้เครียดระหว่างรอ',
+choices:[
+{text:'สร้างโซนผ่อนคลาย',correct:true,patient:20,reputation:15,waiting:0,result:'ผู้ป่วยรู้สึกดีขึ้น'},
+{text:'เปิดข่าวเสียงดัง',correct:false,patient:-10,reputation:-10,waiting:0,result:'ผู้ป่วยยิ่งเครียด'},
+{text:'ให้รอเฉยๆ',correct:false,patient:-15,reputation:-15,waiting:10,result:'บรรยากาศกดดัน'}
+]
+},
+
+{
+title:'🤖 Smart Hospital',
+situation:'โรงพยาบาลต้องการเป็น Smart Hospital',
+choices:[
+{text:'ใช้ AI + Telemedicine',correct:true,patient:25,reputation:25,waiting:-15,result:'Smart Hospital สำเร็จ 🌟'},
+{text:'ใช้ระบบเดิม',correct:false,patient:-10,reputation:-10,waiting:15,result:'โรงพยาบาลเริ่มล้าหลัง'},
+{text:'ลดเทคโนโลยี',correct:false,patient:-20,reputation:-20,waiting:20,result:'ประสิทธิภาพลดลง ❌'}
+]
+}
+
+];
+
+let currentMission = 0;
+let patientScore = 50;
+let waitingScore = 50;
+let reputationScore = 50;
+let correctAnswers = 0;
+
+const missionTitle = document.getElementById('missionTitle');
+const missionSituation = document.getElementById('missionSituation');
+const choicesDiv = document.getElementById('choices');
+const resultBox = document.getElementById('resultBox');
+
+function renderMission(){
+
+const mission = missions[currentMission];
+
+missionTitle.innerText = `Mission ${currentMission+1} : ${mission.title}`;
+missionSituation.innerText = mission.situation;
+
+choicesDiv.innerHTML = '';
+
+mission.choices.forEach(choice=>{
+
+const button = document.createElement('button');
+
+button.innerText = choice.text;
+
+button.onclick = ()=>{
+
+patientScore += choice.patient;
+waitingScore += choice.waiting;
+reputationScore += choice.reputation;
+
+if(choice.correct){
+correctAnswers++;
+}
+
+document.getElementById('patientScore').innerText = patientScore;
+document.getElementById('waitingScore').innerText = waitingScore;
+document.getElementById('reputationScore').innerText = reputationScore;
+
+resultBox.style.display = 'block';
+resultBox.innerText = choice.result;
+
+if(choice.correct){
+resultBox.className = 'result good';
+}else{
+resultBox.className = 'result bad';
+}
+
+setTimeout(()=>{
+
+resultBox.style.display = 'none';
+
+currentMission++;
+
+if(currentMission < missions.length){
+renderMission();
+}else{
+showFinal();
+}
+
+},1800);
+
+};
+
+choicesDiv.appendChild(button);
+
+});
+
+}
+
+function showFinal(){
+
+document.getElementById('gameArea').style.display='none';
+document.getElementById('finalScreen').style.display='block';
+
+const finalTitle = document.getElementById('finalTitle');
+const finalDescription = document.getElementById('finalDescription');
+const finalBadge = document.getElementById('finalBadge');
+
+if(correctAnswers >= 18){
+
+finalTitle.innerText = '🌟 Excellent!';
+finalDescription.innerText = 'คุณบริหารโรงพยาบาลได้ยอดเยี่ยมมาก ระบบบริการทันสมัย ผู้ป่วยพึงพอใจสูง';
+finalBadge.innerText = 'Future Healthcare Innovator';
+finalBadge.style.background = '#dcfce7';
+
+}else if(correctAnswers >= 12){
+
+finalTitle.innerText = '✨ Good Job!';
+finalDescription.innerText = 'คุณมีแนวคิดด้านนวัตกรรมที่ดี แต่ยังควรพัฒนาการจัดการบางด้าน';
+finalBadge.innerText = 'Smart Hospital Leader';
+finalBadge.style.background = '#fef9c3';
+
+}else if(correctAnswers >= 6){
+
+finalTitle.innerText = '⚠️ Need Improvement';
+finalDescription.innerText = 'โรงพยาบาลยังมีปัญหาหลายด้าน ควรพัฒนาการบริการและการใช้เทคโนโลยี';
+finalBadge.innerText = 'Service Improvement Required';
+finalBadge.style.background = '#fed7aa';
+
+}else{
+
+finalTitle.innerText = '🚨 Hospital Crisis';
+finalDescription.innerText = 'ระบบบริหารล้มเหลว ผู้ป่วยไม่พึงพอใจ และชื่อเสียงโรงพยาบาลเสียหายหนัก';
+finalBadge.innerText = 'Critical Management Failure';
+finalBadge.style.background = '#fecaca';
+
+}
+
+}
+
+renderMission();
+
+</script>
+
+</body>
+</html>
+```
